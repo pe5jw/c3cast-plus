@@ -20,6 +20,7 @@ from flask import Flask, Response, abort, jsonify, render_template, request, sen
 APP_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP_DIR))
 import bandplan  # noqa: E402
+import pluto  # noqa: E402
 import profiles  # noqa: E402
 import camera  # noqa: E402
 import paths  # noqa: E402
@@ -720,6 +721,33 @@ def receiver_setup():
 def tx_busy():
     with lock:
         return tx["proc"] is not None or tx["state"] in ("starting", "stopping")
+
+
+@app.get("/api/pluto")
+def api_pluto():
+    """Setup page: every ADALM-Pluto that is plugged in (model, firmware, DATV transmit), the two firmwares, and the flashing state."""
+    try:
+        found = pluto.find()
+    except OSError as error:
+        return jsonify(plutos=[], error=str(error), firmwares={k: v["label"] for k, v in pluto.FIRMWARES.items()},
+                       flash=pluto.snapshot())
+    return jsonify(plutos=found, firmwares={k: v["label"] for k, v in pluto.FIRMWARES.items()}, flash=pluto.snapshot())
+
+
+@app.post("/api/pluto/flash")
+def api_pluto_flash():
+    """Flash the pinned PlutoDVB2 or Analog Devices firmware to the Pluto on that drive (the page asked for confirmation)."""
+    d = request.get_json(silent=True) or {}
+    try:
+        pluto.start(str(d.get("firmware", "")), str(d.get("drive", "")))
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    return jsonify(ok=True)
+
+
+@app.get("/api/pluto/flash/status")
+def api_pluto_flash_status():
+    return jsonify(pluto.snapshot())
 
 
 @app.get('/api/receivers/setup')

@@ -4,6 +4,12 @@ The version lives in `webapp/version.py` (shown on the page, the setup page and 
 Version 1.0.0 is the first stable release. Subsequent features increment the minor
 version; fixes increment the patch version. Versions 0.1 to 0.4 were internal development versions.
 
+## C3CAST-plus, not yet released
+- **ADALM-Pluto on the Setup page** - recognises a plugged-in Pluto from its info.html / config.txt and its MQTT broker: model,
+  serial, firmware build (Analog Devices, F5OEO PlutoDVB2 or Tezuka), IP address and whether it can transmit DATV.
+- **Flash the Pluto** - buttons for F5OEO PlutoDVB2 0.5.16.7 and Analog Devices v0.40: pinned downloads checked by SHA-256 and the
+  .frm's own MD5, genuine ADALM-Pluto only, copy + eject, then a check that the Pluto came back with the new build.
+
 ## C3CAST-plus 1.0.1-plus.1 (PE5JW, 2026-11-23, based on C3CAST 1.0.1)
 C3CAST-plus is PE5JW's extended version of C3CAST. See the README for why each change was made.
 - **Band profiles** - QO-100 (as before) or 2.4 GHz direct: no BATC spectrum, beacon or slot grid; receive your own signal on 13 cm.

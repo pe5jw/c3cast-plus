@@ -117,6 +117,29 @@
   </section>
 
   <section class="panel" style="margin-top:.6rem">
+    <div class="ph"><svg class="i"><use href="#i-plug"/></svg>ADALM-Pluto</div>
+    <div class="pb">
+      <div id="plutoList" class="note field" style="font-size:.92rem;color:var(--text)">looking for a Pluto…</div>
+      <div class="row" style="flex-wrap:wrap;gap:.5rem">
+        <button id="plutoCheck" class="btn" type="button"><svg class="i"><use href="#i-refresh"/></svg>Check again</button>
+        <button class="btn plutoFlash" data-fw="plutodvb2" type="button" disabled>Flash PlutoDVB2</button>
+        <button class="btn plutoFlash" data-fw="adi" type="button" disabled>Flash Analog Devices</button>
+      </div>
+      <div id="plutoProgress" class="d-none" style="margin-top:.6rem">
+        <progress id="plutoBar" max="100" value="0" style="width:100%"></progress>
+        <div id="plutoMsg" class="note" role="status" aria-live="polite"></div>
+      </div>
+      <div class="note" style="margin-top:.5rem">
+        <b>PlutoDVB2</b> (F5OEO) lets the Pluto make the DVB-S2 signal itself: needed to transmit DATV with a Pluto.
+        <b>Analog Devices</b> is the original firmware. Both are fixed versions, downloaded from GitHub and checked (SHA-256 and the
+        Pluto's own checksum) before anything is copied. Only a genuine ADALM-Pluto is flashed, never a Pluto+ or a clone.
+        The drive is ejected and the Pluto writes its flash: <b>do not unplug it while its blue LED flashes rapidly</b> (up to 2 minutes).
+        If a Pluto no longer starts after a failed update, it can be recovered in DFU mode (see the Pluto firmware page of Analog Devices).
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:.6rem">
     <div class="ph"><svg class="i"><use href="#i-plug"/></svg>Saved board</div>
     <div class="pb">
       <div id="board" class="note field" style="font-size:.92rem;color:var(--text)"></div>
@@ -209,6 +232,58 @@ $('saveRx').onclick = async () => {
   setTimeout(() => { location.href = '/'; }, 1200);
 };
 loadReceivers();
+
+// ---- ADALM-Pluto: what is plugged in, and flashing one of the two pinned firmwares
+let plutoTarget = null, plutoTimer = null;
+const ACTIVE = ['downloading', 'copying', 'ejecting', 'flashing'];
+function showPlutoFlash(f) {
+  const active = ACTIVE.includes(f.state);
+  $('plutoProgress').classList.toggle('d-none', f.state === 'idle');
+  $('plutoBar').value = f.percent || 0;
+  $('plutoMsg').className = 'note ' + (f.state === 'error' ? 'bad-text' : f.state === 'done' ? 'ok-text' : '');
+  $('plutoMsg').textContent = f.state === 'error' ? f.error : f.message;
+  $('plutoMsg').style.cssText = f.state === 'flashing' ? 'color:var(--amber);font-weight:700' : '';
+  document.querySelectorAll('.plutoFlash').forEach(b => b.disabled = active || !plutoTarget || !plutoTarget.flashable);
+  $('plutoCheck').disabled = active;
+  return active;
+}
+async function loadPluto() {
+  $('plutoList').textContent = 'looking for a Pluto…';
+  let r;
+  try { r = await (await fetch('/api/pluto')).json(); } catch (e) { $('plutoList').textContent = 'could not look for a Pluto'; return; }
+  document.querySelectorAll('.plutoFlash').forEach(b => {
+    const label = r.firmwares[b.dataset.fw];
+    const installed = r.plutos.some(p => (b.dataset.fw === p.kind) && label.includes(p.build));
+    b.textContent = 'Flash ' + label + (installed ? ' (installed)' : '');
+  });
+  plutoTarget = r.plutos.find(p => p.genuine) || r.plutos[0] || null;
+  $('plutoList').replaceChildren(...(r.plutos.length ? r.plutos.map(p => {
+    const div = document.createElement('div');
+    div.textContent = `${p.drive} · ${p.model || 'unknown model'} · serial ${p.serial || '?'} · firmware ${p.build || '?'} · IP ${p.ip}` +
+                      ` · MQTT ${p.mqtt ? 'yes' : 'no'} — ${p.summary}` + (p.genuine ? '' : ` (${p.why_not})`);
+    return div;
+  }) : [Object.assign(document.createElement('div'), {textContent: r.error || 'no Pluto found: plug it in (the middle USB port) and wait for its PlutoSDR drive, then press Check again'})]));
+  if (showPlutoFlash(r.flash)) followPluto();
+}
+async function followPluto() {
+  clearTimeout(plutoTimer);
+  const f = await (await fetch('/api/pluto/flash/status')).json();
+  if (showPlutoFlash(f)) plutoTimer = setTimeout(followPluto, 1500);
+  else if (f.state === 'done' || f.state === 'error') loadPluto();
+}
+document.querySelectorAll('.plutoFlash').forEach(b => b.onclick = async () => {
+  if (!plutoTarget) return;
+  const label = b.textContent.replace(/^Flash /, '').replace(/ \(installed\)$/, '');
+  if (!confirm(`Flash ${label} to the Pluto on ${plutoTarget.drive} (serial ${plutoTarget.serial})?\n\n` +
+               'The firmware is downloaded from GitHub and checked, copied to the Pluto drive, and the drive is ejected. ' +
+               'The Pluto then writes its flash: do NOT unplug it while its blue LED flashes rapidly (up to 2 minutes).')) return;
+  const r = await post('/api/pluto/flash', {firmware: b.dataset.fw, drive: plutoTarget.drive});
+  if (!r.ok) { showPlutoFlash({state: 'error', error: r.data.error || 'could not start', percent: 0}); return; }
+  followPluto();
+});
+$('plutoCheck').onclick = loadPluto;
+loadPluto();
+
 $('forget').onclick = async () => {
   const r = await post('/api/connection/forget');
   say(r.ok, r.ok ? 'board forgotten' : (r.data.error || 'could not forget'));

@@ -113,7 +113,25 @@ C3CAST gave the first two detected tuners to RX1 and RX2, in a fixed order, and 
 - **Receiver 3** is off by default. Set it to anything but "Not used" and a third, orange panel appears.
 - PicoTuner channel 2 shares the tuner service of whichever receiver has channel 1, no longer only RX1.
 
-### 7. Smaller things
+### 7. ADALM-Pluto: see what it runs, and flash it
+
+First step towards the Pluto as a transmitter and receiver. The Setup page has an *ADALM-Pluto* section that reads the
+Pluto's own `info.html` and `config.txt` (from its PlutoSDR drive) and shows the model, serial number, firmware build, IP
+address and whether its MQTT broker answers, so you can see at a glance whether it can transmit DATV.
+
+Two buttons flash **F5OEO PlutoDVB2 0.5.16.7** (the Pluto makes the DVB-S2 signal itself, controlled over MQTT: needed to
+transmit DATV) or the original **Analog Devices v0.40**:
+
+- Both are fixed versions, downloaded from their GitHub releases and checked against a pinned SHA-256, and `pluto.frm` against
+  its own MD5 trailer (the check the Pluto makes), before anything is copied. Nothing is shipped in the package.
+- Only a genuine ADALM-Pluto (Rev.B, Rev.C/D) is flashed. A Pluto+, LibreSDR, AntSDR or other clone needs its own images.
+- The app copies `pluto.frm`, ejects the drive (the documented update), and waits until the Pluto has rebooted and reports the
+  new build. **Do not unplug the Pluto while its blue LED flashes rapidly.** A Pluto that no longer starts after a failed update
+  can be recovered in DFU mode (see Analog Devices' Pluto firmware page).
+
+Transmitting and receiving with the Pluto follow in a later version.
+
+### 8. Smaller things
 
 - `tools/build_portable.py --dev` makes a local test build that only needs `tools/ffmpeg/bin/ffmpeg.exe`: release-only files
   (ffmpeg licences and source, sample videos, release notes) are skipped when missing, and no zip is made. Never hand a `--dev`
@@ -199,6 +217,9 @@ C3CAST-plus only adds to the work of others. Thank you:
   PicoTuner service; its STV0910 / STV6120 register code is ported from **longmynd**.
 - **BATC**: the QO-100 wideband spectrum feed, and the MiniTiouner the DATV community builds on.
 - **Great Scott Gadgets**: the HackRF and libhackrf (BSD 3-Clause), linked into `hackrf_iq`.
+- **Evariste F5OEO**: the [PlutoDVB2](https://github.com/F5OEO/plutosdr-fw) DATV firmware for the ADALM-Pluto, and
+  **Analog Devices** for the [Pluto firmware](https://github.com/analogdevicesinc/plutosdr-fw); both are downloaded from their
+  releases when you flash, not shipped with C3CAST-plus.
 - **osmocom rtl-sdr** (librtlsdr, GPL v2+), **libusb** (LGPL 2.1+), **mingw-w64 winpthreads** (MIT), **FFmpeg** (GPL build, with
   x265, NVENC and native AAC), the **DATV-Easy** picture-size and audio tables used by QOCAST, the Varela Round font (SIL OFL),
   and the Python packages listed in `webapp/sources/PYTHON-PACKAGES.txt`.
